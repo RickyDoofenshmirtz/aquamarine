@@ -1,3 +1,4 @@
+#pragma once
 
 #include "details.hpp"
 #include "utils/optional.hpp"
