@@ -132,33 +132,6 @@ public:
     auto back() const&& = delete;
 
     template <typename... Args>
-        requires(std::is_constructible_v<T, Args...>)
-    auto unchecked_construct_at(std::size_t index, Args&&... args)
-        noexcept(std::is_nothrow_constructible_v<T, Args...>) -> T*
-    {
-        return std::construct_at(
-            std::addressof(m_data[index]), // NOLINT
-            std::forward<Args>(args)...);
-    }
-
-    template <typename... Args>
-        requires(only_creatable<T, Args...>)
-    auto unchecked_construct_at(std::size_t index, Args&&... args) noexcept -> T*
-    {
-        return std::construct_at(
-            std::addressof(m_data[index]), // NOLINT
-            T::create(std::forward<args>(args)...));
-    }
-
-    auto unchecked_destroy_at(std::size_t index) noexcept(std::is_nothrow_move_constructible_v<T>)
-        -> T
-    {
-        auto last = std::move(m_data[index]);           // NOLINT
-        std::destroy_at(std::addressof(m_data[index])); // NOLINT
-        return last;
-    }
-
-    template <typename... Args>
     auto unchecked_emplace_back(Args&&... args)
         noexcept(std::is_nothrow_constructible_v<T, Args...> || creatable<T, Args...>) -> T&
     {
@@ -182,6 +155,7 @@ public:
 
     auto unchecked_pop_back() noexcept(std::is_nothrow_move_constructible_v<T>) -> T
     {
+        assert(!is_empty());
         --m_end;
         --m_size;
         return unchecked_destroy_at(m_end.unwrap());
@@ -189,6 +163,7 @@ public:
 
     auto unchecked_pop_front() noexcept(std::is_nothrow_move_constructible_v<T>) -> T
     {
+        assert(!is_empty());
         ++m_beg;
         --m_size;
         return unchecked_destroy_at(m_beg.unwrap());
@@ -235,6 +210,33 @@ public:
     }
 
 private:
+    template <typename... Args>
+        requires(std::is_constructible_v<T, Args...>)
+    auto unchecked_construct_at(std::size_t index, Args&&... args)
+        noexcept(std::is_nothrow_constructible_v<T, Args...>) -> T*
+    {
+        return std::construct_at(
+            std::addressof(m_data[index]), // NOLINT
+            std::forward<Args>(args)...);
+    }
+
+    template <typename... Args>
+        requires(only_creatable<T, Args...>)
+    auto unchecked_construct_at(std::size_t index, Args&&... args) noexcept -> T*
+    {
+        return std::construct_at(
+            std::addressof(m_data[index]), // NOLINT
+            T::create(std::forward<args>(args)...));
+    }
+
+    auto unchecked_destroy_at(std::size_t index) noexcept(std::is_nothrow_move_constructible_v<T>)
+        -> T
+    {
+        auto last = std::move(m_data[index]);           // NOLINT
+        std::destroy_at(std::addressof(m_data[index])); // NOLINT
+        return last;
+    }
+
     index_type m_beg{ 0 };
     index_type m_end{ 1 };
     std::size_t m_size = 0;
