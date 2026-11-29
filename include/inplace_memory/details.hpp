@@ -127,6 +127,8 @@ namespace details {
             return self = self - i; //
         }
 
+        constexpr auto operator<=>(const circular_index&) const noexcept -> bool = default;
+
     private:
         std::size_t m_index{};
     };
