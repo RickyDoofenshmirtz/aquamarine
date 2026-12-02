@@ -10,7 +10,7 @@ concept creatable = requires {
 };
 
 template <typename T, typename... Args>
-concept only_creatable = creatable<T, Args...> && !std::is_nothrow_constructible_v<T, Args...>;
+concept only_creatable = creatable<T, Args...> && !std::is_constructible_v<T, Args...>;
 
 template <typename T>
 concept clonable = requires(T const& t) {
