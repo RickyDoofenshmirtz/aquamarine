@@ -125,7 +125,7 @@ public:
 
     template <typename... Args>
     auto unchecked_emplace_back(Args&&... args)
-        noexcept(std::is_nothrow_constructible_v<T, Args...> || creatable<T, Args...>) -> T&
+        noexcept(std::is_nothrow_constructible_v<T, Args...> || is_creatable<T, Args...>) -> T&
     {
         assert(!is_full());
         T* elm_ptr = unchecked_construct_at(m_end.unwrap(), std::forward<Args>(args)...);
@@ -136,7 +136,7 @@ public:
 
     template <typename... Args>
     auto unchecked_emplace_front(Args&&... args)
-        noexcept(std::is_nothrow_constructible_v<T, Args...> || creatable<T, Args...>) -> T&
+        noexcept(std::is_nothrow_constructible_v<T, Args...> || is_creatable<T, Args...>) -> T&
     {
         assert(!is_full());
         T* elm_ptr = unchecked_construct_at(m_beg.unwrap(), std::forward<Args>(args)...);
@@ -162,7 +162,7 @@ public:
     }
 
     template <typename... Args>
-        requires(std::is_nothrow_constructible_v<T, Args...> || creatable<T, Args...>)
+        requires(std::is_nothrow_constructible_v<T, Args...> || is_creatable<T, Args...>)
     auto emplace_back(Args&&... args) noexcept -> optional<T&>
     {
         if (is_full()) { return {}; }
@@ -170,7 +170,7 @@ public:
     }
 
     template <typename... Args>
-        requires(std::is_nothrow_constructible_v<T, Args...> || creatable<T, Args...>)
+        requires(std::is_nothrow_constructible_v<T, Args...> || is_creatable<T, Args...>)
     auto emplace_front(Args&&... args) noexcept -> optional<T&>
     {
         if (is_full()) { return {}; }
@@ -215,7 +215,7 @@ private:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...>)
+        requires(is_creatable<T, Args...> && !std::is_constructible_v<T, Args...>)
     auto unchecked_construct_at(std::size_t index, Args&&... args) noexcept -> T*
     {
         return std::construct_at(

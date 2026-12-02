@@ -53,7 +53,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create(Args&&... args) noexcept -> optional
     {
@@ -81,7 +81,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(Args&&... args) noexcept -> T&
     {
         reset();
