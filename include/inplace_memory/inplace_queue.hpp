@@ -142,7 +142,7 @@ public:
         T* elm_ptr = unchecked_construct_at(m_beg.unwrap(), std::forward<Args>(args)...);
         --m_beg;
         ++m_size;
-        return elm_ptr;
+        return *elm_ptr;
     }
 
     auto unchecked_pop_back() noexcept -> T
@@ -240,7 +240,7 @@ private:
         }
     }
 
-    inplace_queue() noexcept = default;
+    inplace_queue() noexcept {};
 
 public:
     inplace_queue(const inplace_queue&) = delete;
