@@ -32,7 +32,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create(Args&&... args) noexcept -> unique_handle
     {
@@ -64,6 +64,22 @@ public:
     }
 
     template <typename... Args>
+        requires(is_only_throw_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+    [[nodiscard]]
+    static auto try_create(Args&&... args) noexcept -> optional<unique_handle>
+    {
+        void* ptr{};
+        try {
+            ptr         = ::operator new(sizeof(T));
+            T* data_ptr = new(ptr) T(T::create_or_throw(std::forward<Args>(args)...));
+            return optional<unique_handle>::from_raw(data_ptr);
+        } catch (...) {
+            ::operator delete(ptr);
+            return {};
+        }
+    }
+
+    template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create_or_throw(Args&&... args) -> unique_handle
@@ -86,13 +102,13 @@ public:
 
     [[nodiscard]]
     auto clone() const noexcept -> unique_handle
-        requires(clonable<T> || std::is_nothrow_copy_constructible_v<T>)
+        requires(is_clonable<T> || std::is_nothrow_copy_constructible_v<T>)
     {
         assert(!null_after_move());
         void* ptr = ::operator new(sizeof(T), std::nothrow);
         if (ptr == nullptr) [[unlikely]] { std::terminate(); }
         T* data_ptr{};
-        if constexpr (clonable<T>) {
+        if constexpr (is_clonable<T>) {
             data_ptr = new(ptr) T(m_data_ptr->clone());
         } else {
             data_ptr = new(ptr) T(*m_data_ptr);
@@ -157,6 +173,13 @@ public:
 
     [[nodiscard]] auto value() && noexcept -> T&& { return std::move(**this); }
     [[nodiscard]] auto value() const&& noexcept -> T const&& { return std::move(**this); }
+
+    [[nodiscard]] auto as_opt() & noexcept -> optional<T&> { return optional<T&>{ **this }; }
+    [[nodiscard]] auto as_opt() const& noexcept -> optional<T const&>
+    { return optional<T const&>{ **this }; }
+
+    auto as_opt() &&      = delete;
+    auto as_opt() const&& = delete;
 
     auto eject() noexcept -> T
     {
@@ -243,7 +266,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create(Args&&... args) noexcept -> optional
     {
@@ -447,6 +470,17 @@ public:
         return optional<T>{ m_data.eject() };
     }
 
+    auto emplace(this auto& self, unique_handle<T> data) noexcept -> T&
+    {
+        auto& data_ptr = self.m_data.m_data_ptr;
+        if (self.has_value()) {
+            std::destroy_at(data_ptr);
+            ::operator delete(data_ptr);
+        }
+        data_ptr = std::exchange(data.m_data_ptr, nullptr);
+        return self.deref();
+    }
+
     template <typename... Args>
         requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(this auto& self, Args&&... args) noexcept -> T&
@@ -463,7 +497,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(this auto& self, Args&&... args) noexcept -> T&
     {
         auto& data_ptr = self.m_data.m_data_ptr;
