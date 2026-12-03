@@ -64,6 +64,22 @@ public:
     }
 
     template <typename... Args>
+        requires(is_only_throw_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+    [[nodiscard]]
+    static auto try_create(Args&&... args) noexcept -> optional<unique_handle>
+    {
+        void* ptr{};
+        try {
+            ptr         = ::operator new(sizeof(T));
+            T* data_ptr = new(ptr) T(T::create_or_throw(std::forward<Args>(args)...));
+            return optional<unique_handle>::from_raw(data_ptr);
+        } catch (...) {
+            ::operator delete(ptr);
+            return {};
+        }
+    }
+
+    template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create_or_throw(Args&&... args) -> unique_handle
