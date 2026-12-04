@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cassert>
-#include <exception>
 #include <iterator>
 #include <memory>
 #include <optional>
@@ -20,6 +19,7 @@ public:
     using const_iterator = std::optional<T>::const_iterator;
 
     optional() noexcept
+        requires(std::is_nothrow_destructible_v<T>)
         : m_data(std::nullopt)
     {
     }
@@ -42,8 +42,6 @@ public:
     {
     }
 
-    [[nodiscard]] static auto empty() noexcept -> optional { return optional{}; }
-
     template <typename... Args>
         requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
@@ -63,41 +61,32 @@ public:
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
-    static auto force_create(Args&&... args) noexcept -> optional
+    static auto create_or_throw(Args&&... args)
+        noexcept(std::is_nothrow_constructible_v<T, Args...>) -> optional
     {
-        try {
-            return optional{ std::forward<Args>(args)... };
-        } catch (...) {
-            std::terminate();
-        }
+        return optional{ std::forward<Args>(args)... }; //
     }
 
     template <typename... Args>
         requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(Args&&... args) noexcept -> T&
     {
-        reset();
-        return m_data.emplace(std::forward<Args>(args)...);
+        return m_data.emplace(std::forward<Args>(args)...); //
     }
 
     template <typename... Args>
         requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(Args&&... args) noexcept -> T&
     {
-        reset();
-        return m_data.emplace(T::create(std::forward<Args>(args)...));
+        return m_data.emplace(T::create(std::forward<Args>(args)...)); //
     }
 
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
-    auto force_emplace(Args&&... args) noexcept -> T&
+    auto emplace_or_throw(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args...>)
+        -> T&
     {
-        try {
-            reset();
-            return m_data.emplace(std::forward<Args>(args)...);
-        } catch (...) {
-            std::terminate();
-        }
+        return m_data.emplace(std::forward<Args>(args)...); //
     }
 
     void reset() noexcept { m_data.reset(); }
@@ -231,7 +220,7 @@ private:
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     explicit optional(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args...>)
-        : m_data(std::forward<Args>(args)...)
+        : m_data(std::in_place, std::forward<Args>(args)...)
     {
     }
 
