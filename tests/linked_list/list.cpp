@@ -5,6 +5,11 @@
 #include <cstdlib>
 
 namespace {
+#define EXPECT(cond)                                                                               \
+    do {                                                                                           \
+        if (!(cond)) { return false; }                                                             \
+    } while (false)
+
     class coordinate
     {
     public:
@@ -30,7 +35,7 @@ namespace {
         int m_y;
     };
 
-    static_assert(creatable<coordinate, int, int>);
+    static_assert(is_creatable<coordinate, int, int>);
 
     template <typename T>
     auto correct_last(const optional<T>& val, const T& expected_val) noexcept -> bool
@@ -61,6 +66,21 @@ namespace {
             if (!correct_last(l.pop_back(), coordinate::create(5, 6))) { return false; }
             if (!correct_last(l.pop_back(), coordinate::create(1, 2))) { return false; }
             if (l.pop_back().has_value()) { return false; }
+        }
+        {
+            auto l = linked_list<int>::create();
+            l.emplace_back(1);
+            l.emplace_back(2);
+            l.emplace_back(3);
+            l.emplace_back(4);
+            l.emplace_back(5);
+            l.reverse();
+            l.print();
+            EXPECT(correct_last(l.pop_back(), 1));
+            EXPECT(correct_last(l.pop_back(), 2));
+            EXPECT(correct_last(l.pop_back(), 3));
+            EXPECT(correct_last(l.pop_back(), 4));
+            EXPECT(correct_last(l.pop_back(), 5));
         }
         return true;
     }

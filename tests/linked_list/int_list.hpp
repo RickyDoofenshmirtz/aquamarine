@@ -3,7 +3,8 @@
 #include "memory/unique_handle.hpp"
 #include "utils/optional.hpp"
 
-#include <iostream>
+#include <print>
+#include <utility>
 
 using T = int;
 
@@ -26,11 +27,17 @@ public:
 
     auto make_next(T data) noexcept -> node& { return m_next.emplace(data); }
 
-    auto eject_next() noexcept -> optional<node> { return m_next.eject_deref(); }
+    auto make_next(optional<unique_handle<node>> next) noexcept -> optional<node&>
+    {
+        m_next = std::move(next);
+        return m_next.as_deref();
+    }
+
+    auto eject_next() noexcept -> optional<unique_handle<node>> { return m_next.eject(); }
 
     auto eject_next_data() noexcept -> optional<T>
     {
-        if (m_next.is_empty()) { return optional<T>{}; }
+        if (m_next.is_empty()) { return {}; }
         return optional{ m_next.eject_deref().value().data() };
     }
 
@@ -71,10 +78,32 @@ public:
         if (!m_root) { return; }
         optional<node const&> curr = m_root.as_deref();
         while (curr->has_next()) {
-            std::cout << curr->data() << ' ';
+            std::print("{} ", curr->data());
             curr = curr->next();
         }
-        std::cout << curr->data() << '\n';
+        std::println("{}", curr->data());
+    }
+
+    /*
+        next = curr.next
+        curr.next = prev
+        prev = curr
+        curr = next
+    */
+    void reverse() noexcept
+    {
+        optional<unique_handle<node>> prev{};
+        optional<unique_handle<node>> curr = std::move(m_root);
+        optional<unique_handle<node>> next{};
+        while (curr.has_value()) //
+        {
+            auto curr_ref = curr.as_deref();
+            next          = curr_ref->eject_next();
+            curr_ref->make_next(std::move(prev));
+            prev = std::move(curr);
+            curr = std::move(next);
+        }
+        m_root = std::move(prev);
     }
 
 private:

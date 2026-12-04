@@ -30,7 +30,7 @@ public:
     }
 
     template <typename... Args>
-        requires(only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create(Args&&... args) noexcept -> node
     {
@@ -58,7 +58,19 @@ public:
         return m_next.emplace(std::forward<Args>(args)...); //
     }
 
-    auto eject_next() noexcept -> optional<node> { return m_next.eject_deref(); }
+    auto set_next(unique_handle<node> next) noexcept -> node&
+    {
+        m_next = optional{ std::move(next) };
+        return m_next.deref();
+    }
+
+    auto set_next(optional<unique_handle<node>> next) noexcept -> optional<node&>
+    {
+        m_next = std::move(next);
+        return m_next.as_deref();
+    }
+
+    auto eject_next() noexcept -> optional<unique_handle<node>> { return m_next.eject(); }
 
     auto eject_next_data() noexcept -> optional<T>
     {
@@ -112,6 +124,22 @@ public:
             curr = curr->next();
         }
         std::println("{}", curr->data());
+    }
+
+    void reverse() noexcept
+    {
+        using nullable_node = optional<unique_handle<node<T>>>;
+        nullable_node prev{};
+        nullable_node curr = m_root.eject();
+        nullable_node next{};
+        while (curr.has_value()) {
+            auto curr_ref = curr.as_deref();
+            next          = curr_ref->eject_next();
+            curr_ref->set_next(std::move(prev));
+            prev = std::move(curr);
+            curr = std::move(next);
+        }
+        m_root = std::move(prev);
     }
 
 private:
