@@ -130,17 +130,25 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() & noexcept -> T*
+    auto operator->() & noexcept
     {
         assert(has_value());
-        return std::addressof(*m_data);
+        if constexpr (requires { m_data->operator->(); }) {
+            return m_data->operator->();
+        } else {
+            return std::addressof(*m_data);
+        }
     }
 
     [[nodiscard]]
-    auto operator->() const& noexcept -> T const*
+    auto operator->() const& noexcept
     {
         assert(has_value());
-        return std::addressof(*m_data);
+        if constexpr (requires { m_data->operator->(); }) {
+            return m_data->operator->();
+        } else {
+            return std::addressof(*m_data);
+        }
     }
 
     auto operator->() && noexcept      = delete;
@@ -173,6 +181,31 @@ public:
         assert(has_value());
         return std::move(*m_data);
     }
+
+    [[nodiscard]]
+    auto unwrap() & noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data->unwrap(); }) {
+            return m_data->unwrap();
+        } else {
+            return (*m_data);
+        }
+    }
+
+    [[nodiscard]]
+    auto unwrap() const& noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data->unwrap(); }) {
+            return m_data->unwrap();
+        } else {
+            return (*m_data);
+        }
+    }
+
+    auto unwrap() &&      = delete;
+    auto unwrap() const&& = delete;
 
     [[nodiscard]]
     auto as_ref() & noexcept -> optional<T&>
@@ -288,10 +321,14 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() const noexcept -> T*
+    auto operator->() const noexcept
     {
         assert(has_value());
-        return m_data_ptr;
+        if constexpr (requires { m_data_ptr->operator->(); }) {
+            return m_data_ptr->operator->();
+        } else {
+            return m_data_ptr;
+        }
     }
 
     [[nodiscard]]
@@ -299,6 +336,17 @@ public:
     {
         assert(has_value());
         return *m_data_ptr;
+    }
+
+    [[nodiscard]]
+    auto unwrap() const noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data_ptr->unwrap(); }) {
+            return m_data_ptr->unwrap();
+        } else {
+            return *m_data_ptr;
+        }
     }
 
     [[nodiscard]]
