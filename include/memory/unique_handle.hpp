@@ -469,7 +469,7 @@ public:
     [[nodiscard]]
     auto as_deref(this auto&& self) noexcept
     {
-        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        if (self.is_empty()) { return optional<decltype(self.unwrap())>{}; }
         return opt::as_ref(self.unwrap());
     }
 

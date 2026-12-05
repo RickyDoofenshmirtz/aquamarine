@@ -40,13 +40,6 @@ namespace opt {
     {
         return optional<T const&>{ elm }; //
     }
-
-    template <typename T>
-    [[nodiscard]]
-    auto empty_ref([[maybe_unused]] T& elm) noexcept -> optional<T&>
-    {
-        return optional<T&>{}; //
-    }
 }
 
 template <typename T>
@@ -271,7 +264,7 @@ public:
     [[nodiscard]]
     auto as_deref(this auto&& self) noexcept
     {
-        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        if (self.is_empty()) { return optional<decltype(self.unwrap())>{}; }
         return opt::as_ref(self.unwrap());
     }
 
@@ -394,7 +387,7 @@ public:
     [[nodiscard]]
     auto as_deref() const noexcept
     {
-        if (is_empty()) { return opt::empty_ref(unwrap()); }
+        if (is_empty()) { return optional<decltype(unwrap())>{}; }
         return opt::as_ref(unwrap());
     }
 
