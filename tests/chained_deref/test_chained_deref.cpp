@@ -36,8 +36,9 @@ namespace {
     {
         T data;
 
-        explicit A_val(T data) noexcept
-            : data(std::move(data))
+        template <typename... Args>
+        explicit A_val(Args&&... args) noexcept
+            : data(std::forward<Args>(args)...)
         {
         }
 
@@ -99,8 +100,9 @@ namespace {
     {
         T data;
 
-        explicit B_val(T data) noexcept
-            : data(std::move(data))
+        template <typename... Args>
+        explicit B_val(Args&&... args) noexcept
+            : data(std::forward<Args>(args)...)
         {
         }
 
@@ -162,13 +164,9 @@ namespace {
     {
         T* data_ptr;
 
-        explicit A_ptr(T& data) noexcept
-            : data_ptr(&data)
-        {
-        }
-
-        explicit A_ptr(T data)
-            : data_ptr(new T(std::move(data)))
+        template <typename... Args>
+        explicit A_ptr(Args&&... args)
+            : data_ptr(new T(std::forward<Args>(args)...))
         {
         }
 
@@ -260,42 +258,73 @@ namespace {
     {
         {
             const auto elm =
-                A_ptr<A_val<unique_handle<entity>>>{ A_val{ unique_handle<entity>::create(5) } };
+                A_ptr<A_val<unique_handle<entity>>>{ unique_handle<entity>::create(5) };
             auto& x = elm->x;
             static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
             static_assert(std::is_same_v<decltype(x), int const&>);
         }
         {
-            const auto elm =
-                unique_handle<A_val<A_ptr<entity>>>::create(A_val{ A_ptr{ entity{ 5 } } });
-            auto& x = elm->x;
-            static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
-            static_assert(std::is_same_v<decltype(x), int const&>);
-        }
-        {
-            const auto elm = optional<A_val<A_ptr<entity>>>::create(A_val{ A_ptr{ entity{ 5 } } });
+            const auto elm = unique_handle<A_val<A_ptr<entity>>>::create(5);
             auto& x        = elm->x;
             static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
             static_assert(std::is_same_v<decltype(x), int const&>);
         }
         {
-            const auto elm = optional<unique_handle<A_val<A_ptr<entity>>>>::create(
-                A_val{ A_ptr{ entity{ 5 } } });
-            auto& x = elm->x;
+            const auto elm = optional<A_val<A_ptr<entity>>>::create(5);
+            auto& x        = elm->x;
             static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
             static_assert(std::is_same_v<decltype(x), int const&>);
         }
         {
-            const auto elm = optional<unique_handle<A_val<A_ptr<entity>>>>::create(
-                A_val{ A_ptr{ entity{ 5 } } });
-            auto elm_ref = elm.as_ref();
-            auto& x      = elm_ref->x;
+            const auto elm = optional<unique_handle<A_val<A_ptr<entity>>>>::create(5);
+            auto& x        = elm->x;
+            static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
+            static_assert(std::is_same_v<decltype(x), int const&>);
+        }
+        {
+            const auto elm = optional<unique_handle<A_val<A_ptr<entity>>>>::create(5);
+            auto elm_ref   = elm.as_ref();
+            auto& x        = elm_ref->x;
             static_assert(std::is_same_v<decltype(elm_ref.unwrap()), int const&>);
             static_assert(std::is_same_v<decltype(x), int const&>);
         }
         {
-            auto elm = unique_handle<A_val<B_val<coordinate>>>::create(
-                A_val{ B_val{ coordinate{ .x = 5, .y = 6 } } });
+            auto elm = optional<A_val<A_ptr<B_val<entity>>>>::create(5);
+            auto ref = elm.as_deref();
+            static_assert(std::is_same_v<decltype(ref), optional<int&>>);
+        }
+        {
+            const auto elm = optional<A_val<A_ptr<B_val<entity>>>>::create(5);
+            auto ref       = elm.as_deref();
+            static_assert(std::is_same_v<decltype(ref), optional<int const&>>);
+        }
+        {
+            auto elm         = optional<A_val<A_ptr<B_val<entity>>>>::create(5);
+            auto deref       = elm.as_deref();
+            auto const_deref = elm.as_const_deref();
+            static_assert(std::is_same_v<decltype(deref), optional<int&>>);
+            static_assert(std::is_same_v<decltype(const_deref), optional<int const&>>);
+        }
+        {
+            const auto elm   = optional<A_val<A_ptr<B_val<entity>>>>::create(5);
+            auto deref       = elm.as_deref();
+            auto const_deref = elm.as_const_deref();
+            static_assert(std::is_same_v<decltype(deref), optional<int const&>>);
+            static_assert(std::is_same_v<decltype(const_deref), optional<int const&>>);
+        }
+        {
+            auto elm         = optional<unique_handle<A_val<A_ptr<entity>>>>::create(5);
+            auto ref         = elm.as_deref();
+            auto const_deref = elm.as_const_deref();
+            static_assert(std::is_same_v<decltype(ref), optional<int&>>);
+            static_assert(std::is_same_v<decltype(const_deref), optional<int const&>>);
+        }
+        {
+            auto elm = optional<A_val<A_ptr<B_val<coordinate>>>>::create(5, 6);
+            // auto ref = elm.as_deref(); // should be compile time error
+        }
+        {
+            auto elm = unique_handle<A_val<B_val<coordinate>>>::create(5, 6);
             EXPECT(elm.unwrap().first == 5);
             EXPECT(elm.unwrap().second == 6);
 
@@ -306,14 +335,13 @@ namespace {
             EXPECT(y == 8);
         }
         {
-            auto elm = optional<A_val<B_val<entity>>>::create(A_val{ B_val{ entity{ 5 } } });
+            auto elm = optional<A_val<B_val<entity>>>::create(5);
             EXPECT(test(elm));
             const auto elm2 = elm;
             static_assert(std::is_same_v<decltype(elm2.unwrap()), int const&>);
         }
         {
-            auto elm = optional<unique_handle<A_val<B_val<entity>>>>::create(
-                A_val{ B_val{ entity{ 5 } } });
+            auto elm = optional<unique_handle<A_val<B_val<entity>>>>::create(5);
             EXPECT(test(elm));
         }
 
