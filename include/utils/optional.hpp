@@ -4,12 +4,50 @@
 
 #include <algorithm>
 #include <cassert>
-#include <exception>
-#include <iterator>
 #include <memory>
 #include <optional>
 #include <type_traits>
 #include <utility>
+
+template <typename T>
+class optional;
+
+namespace opt {
+    template <typename T, typename... Args>
+    [[nodiscard]]
+    auto create(Args&&... args) noexcept -> optional<T>
+    {
+        return optional<T>::create(std::forward<Args>(args)...); //
+    }
+
+    template <typename T>
+    [[nodiscard]]
+    auto take(T& data) noexcept -> optional<T>
+    {
+        return optional<T>{ std::move(data) }; //
+    }
+
+    template <typename T>
+    [[nodiscard]]
+    auto as_ref(T& elm) noexcept -> optional<T&>
+    {
+        return optional<T&>{ elm }; //
+    }
+
+    template <typename T>
+    [[nodiscard]]
+    auto as_const_ref(T& elm) noexcept -> optional<T const&>
+    {
+        return optional<T const&>{ elm }; //
+    }
+
+    template <typename T>
+    [[nodiscard]]
+    auto empty_ref([[maybe_unused]] T& elm) noexcept -> optional<T&>
+    {
+        return optional<T&>{}; //
+    }
+}
 
 template <typename T>
 class optional
@@ -20,6 +58,7 @@ public:
     using const_iterator = std::optional<T>::const_iterator;
 
     optional() noexcept
+        requires(std::is_nothrow_destructible_v<T>)
         : m_data(std::nullopt)
     {
     }
@@ -42,8 +81,6 @@ public:
     {
     }
 
-    [[nodiscard]] static auto empty() noexcept -> optional { return optional{}; }
-
     template <typename... Args>
         requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
@@ -63,41 +100,32 @@ public:
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
-    static auto force_create(Args&&... args) noexcept -> optional
+    static auto create_or_throw(Args&&... args)
+        noexcept(std::is_nothrow_constructible_v<T, Args...>) -> optional
     {
-        try {
-            return optional{ std::forward<Args>(args)... };
-        } catch (...) {
-            std::terminate();
-        }
+        return optional{ std::forward<Args>(args)... }; //
     }
 
     template <typename... Args>
         requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(Args&&... args) noexcept -> T&
     {
-        reset();
-        return m_data.emplace(std::forward<Args>(args)...);
+        return m_data.emplace(std::forward<Args>(args)...); //
     }
 
     template <typename... Args>
         requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(Args&&... args) noexcept -> T&
     {
-        reset();
-        return m_data.emplace(T::create(std::forward<Args>(args)...));
+        return m_data.emplace(T::create(std::forward<Args>(args)...)); //
     }
 
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
-    auto force_emplace(Args&&... args) noexcept -> T&
+    auto emplace_or_throw(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args...>)
+        -> T&
     {
-        try {
-            reset();
-            return m_data.emplace(std::forward<Args>(args)...);
-        } catch (...) {
-            std::terminate();
-        }
+        return m_data.emplace(std::forward<Args>(args)...); //
     }
 
     void reset() noexcept { m_data.reset(); }
@@ -141,17 +169,25 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() & noexcept -> T*
+    auto operator->() & noexcept
     {
         assert(has_value());
-        return std::addressof(*m_data);
+        if constexpr (requires { m_data->operator->(); }) {
+            return m_data->operator->();
+        } else {
+            return std::addressof(*m_data);
+        }
     }
 
     [[nodiscard]]
-    auto operator->() const& noexcept -> T const*
+    auto operator->() const& noexcept
     {
         assert(has_value());
-        return std::addressof(*m_data);
+        if constexpr (requires { m_data->operator->(); }) {
+            return m_data->operator->();
+        } else {
+            return std::addressof(*m_data);
+        }
     }
 
     auto operator->() && noexcept      = delete;
@@ -186,6 +222,31 @@ public:
     }
 
     [[nodiscard]]
+    auto unwrap() & noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data->unwrap(); }) {
+            return m_data->unwrap();
+        } else {
+            return (*m_data);
+        }
+    }
+
+    [[nodiscard]]
+    auto unwrap() const& noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data->unwrap(); }) {
+            return m_data->unwrap();
+        } else {
+            return (*m_data);
+        }
+    }
+
+    auto unwrap() &&      = delete;
+    auto unwrap() const&& = delete;
+
+    [[nodiscard]]
     auto as_ref() & noexcept -> optional<T&>
     {
         if (is_empty()) { return optional<T&>{}; }
@@ -202,22 +263,25 @@ public:
     auto as_ref() &&      = delete;
     auto as_ref() const&& = delete;
 
-    [[nodiscard]]
-    auto as_deref() & noexcept
-    {
-        if (is_empty()) { return optional<std::iter_reference_t<T>>{}; }
-        return optional<std::iter_reference_t<T>>{ **m_data };
-    }
+    [[nodiscard]] auto as_const_ref() const& noexcept -> optional<T const&> { return as_ref(); }
+
+    auto as_const_ref() &&      = delete;
+    auto as_const_ref() const&& = delete;
 
     [[nodiscard]]
-    auto as_deref() const& noexcept
+    auto as_deref(this auto&& self) noexcept
     {
-        if (is_empty()) { return optional<std::iter_reference_t<const T>>{}; }
-        return optional<std::iter_reference_t<const T>>{ **m_data };
+        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        return opt::as_ref(self.unwrap());
     }
 
     auto as_deref() &&      = delete;
     auto as_deref() const&& = delete;
+
+    [[nodiscard]] auto as_const_deref() const& noexcept { return as_deref(); }
+
+    auto as_const_deref() &&      = delete;
+    auto as_const_deref() const&& = delete;
 
     auto eject() noexcept -> optional<T>
     {
@@ -231,7 +295,7 @@ private:
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     explicit optional(Args&&... args) noexcept(std::is_nothrow_constructible_v<T, Args...>)
-        : m_data(std::forward<Args>(args)...)
+        : m_data(std::in_place, std::forward<Args>(args)...)
     {
     }
 
@@ -299,10 +363,14 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() const noexcept -> T*
+    auto operator->() const noexcept
     {
         assert(has_value());
-        return m_data_ptr;
+        if constexpr (requires { m_data_ptr->operator->(); }) {
+            return m_data_ptr->operator->();
+        } else {
+            return m_data_ptr;
+        }
     }
 
     [[nodiscard]]
@@ -313,26 +381,25 @@ public:
     }
 
     [[nodiscard]]
+    auto unwrap() const noexcept -> decltype(auto)
+    {
+        assert(has_value());
+        if constexpr (requires { m_data_ptr->unwrap(); }) {
+            return m_data_ptr->unwrap();
+        } else {
+            return *m_data_ptr;
+        }
+    }
+
+    [[nodiscard]]
     auto as_deref() const noexcept
     {
-        if (is_empty()) { return optional<std::iter_reference_t<T>>{}; }
-        return optional<std::iter_reference_t<T>>{ **m_data_ptr };
+        if (is_empty()) { return opt::empty_ref(unwrap()); }
+        return opt::as_ref(unwrap());
     }
+
+    [[nodiscard]] auto as_const_deref() const& noexcept { return as_deref(); }
 
 private:
     T* m_data_ptr;
 };
-
-namespace opt {
-    template <typename T> [[nodiscard]]
-    auto take(T& data) noexcept -> optional<T>
-    {
-        return optional<T>{ std::move(data) }; //
-    }
-
-    template <typename T> [[nodiscard]]
-    auto as_ref(T& data) noexcept -> optional<T&>
-    {
-        return optional<T&>{ data }; //
-    }
-}

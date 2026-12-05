@@ -152,17 +152,25 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() & noexcept -> T*
+    auto operator->() & noexcept
     {
         assert(!null_after_move());
-        return m_data_ptr;
+        if constexpr (requires { m_data_ptr->operator->(); }) {
+            return m_data_ptr->operator->();
+        } else {
+            return m_data_ptr;
+        }
     }
 
     [[nodiscard]]
-    auto operator->() const& noexcept -> T const*
+    auto operator->() const& noexcept
     {
         assert(!null_after_move());
-        return m_data_ptr;
+        if constexpr (requires { std::as_const(*m_data_ptr).operator->(); }) {
+            return std::as_const(*m_data_ptr).operator->();
+        } else {
+            return static_cast<T const*>(m_data_ptr);
+        }
     }
 
     auto operator->() && noexcept      = delete;
@@ -174,12 +182,30 @@ public:
     [[nodiscard]] auto value() && noexcept -> T&& { return std::move(**this); }
     [[nodiscard]] auto value() const&& noexcept -> T const&& { return std::move(**this); }
 
-    [[nodiscard]] auto as_opt() & noexcept -> optional<T&> { return optional<T&>{ **this }; }
-    [[nodiscard]] auto as_opt() const& noexcept -> optional<T const&>
-    { return optional<T const&>{ **this }; }
+    [[nodiscard]]
+    auto unwrap() & noexcept -> decltype(auto)
+    {
+        assert(!null_after_move());
+        if constexpr (requires { m_data_ptr->unwrap(); }) {
+            return m_data_ptr->unwrap();
+        } else {
+            return *m_data_ptr;
+        }
+    }
 
-    auto as_opt() &&      = delete;
-    auto as_opt() const&& = delete;
+    [[nodiscard]]
+    auto unwrap() const& noexcept -> decltype(auto)
+    {
+        assert(!null_after_move());
+        if constexpr (requires { std::as_const(*m_data_ptr).unwrap(); }) {
+            return std::as_const(*m_data_ptr).unwrap();
+        } else {
+            return static_cast<T const&>(*m_data_ptr);
+        }
+    }
+
+    auto unwrap() &&      = delete;
+    auto unwrap() const&& = delete;
 
     auto eject() noexcept -> T
     {
@@ -342,19 +368,8 @@ public:
         return std::move(m_data);
     }
 
-    [[nodiscard]]
-    auto operator->() & noexcept -> unique_handle<T>*
-    {
-        assert(has_value());
-        return std::addressof(m_data);
-    }
-
-    [[nodiscard]]
-    auto operator->() const& noexcept -> unique_handle<T> const*
-    {
-        assert(has_value());
-        return std::addressof(m_data);
-    }
+    [[nodiscard]] auto operator->() & noexcept { return m_data.operator->(); }
+    [[nodiscard]] auto operator->() const& noexcept { return m_data.operator->(); }
 
     auto operator->() && noexcept      = delete;
     auto operator->() const&& noexcept = delete;
@@ -387,33 +402,39 @@ public:
         return std::move(m_data);
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() & noexcept -> T&
     {
         assert(has_value());
         return m_data.value();
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() const& noexcept -> T const&
     {
         assert(has_value());
         return m_data.value();
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() && noexcept -> T&&
     {
         assert(has_value());
         return std::move(m_data.value());
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() const&& noexcept -> T const&&
     {
         assert(has_value());
         return std::move(m_data.value());
     }
+
+    [[nodiscard]] auto unwrap() & noexcept -> decltype(auto) { return m_data.unwrap(); }
+    [[nodiscard]] auto unwrap() const& noexcept -> decltype(auto) { return m_data.unwrap(); }
+
+    auto unwrap() &&      = delete;
+    auto unwrap() const&& = delete;
 
     void reset() noexcept
     {
@@ -440,22 +461,25 @@ public:
     auto as_ref() &&      = delete;
     auto as_ref() const&& = delete;
 
-    [[nodiscard]]
-    auto as_deref() & noexcept -> optional<T&>
-    {
-        if (is_empty()) { return optional<T&>{}; }
-        return optional<T&>{ m_data.value() };
-    }
+    [[nodiscard]] auto as_const_ref() const& noexcept { return as_ref(); }
+
+    auto as_const_ref() &&      = delete;
+    auto as_const_ref() const&& = delete;
 
     [[nodiscard]]
-    auto as_deref() const& noexcept -> optional<T const&>
+    auto as_deref(this auto&& self) noexcept
     {
-        if (is_empty()) { return optional<T const&>{}; }
-        return optional<T const&>{ m_data.value() };
+        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        return opt::as_ref(self.unwrap());
     }
 
     auto as_deref() &&      = delete;
     auto as_deref() const&& = delete;
+
+    [[nodiscard]] auto as_const_deref() const& noexcept { return as_deref(); }
+
+    auto as_const_deref() &&      = delete;
+    auto as_const_deref() const&& = delete;
 
     auto eject() noexcept -> optional<unique_handle<T>>
     {
