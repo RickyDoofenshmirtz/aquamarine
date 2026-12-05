@@ -207,13 +207,6 @@ public:
     auto unwrap() &&      = delete;
     auto unwrap() const&& = delete;
 
-    [[nodiscard]] auto as_opt() & noexcept -> optional<T&> { return optional<T&>{ **this }; }
-    [[nodiscard]] auto as_opt() const& noexcept -> optional<T const&>
-    { return optional<T const&>{ **this }; }
-
-    auto as_opt() &&      = delete;
-    auto as_opt() const&& = delete;
-
     auto eject() noexcept -> T
     {
         assert(!null_after_move());
@@ -467,6 +460,11 @@ public:
 
     auto as_ref() &&      = delete;
     auto as_ref() const&& = delete;
+
+    [[nodiscard]] auto as_const_ref() const& noexcept { return as_ref(); }
+
+    auto as_const_ref() &&      = delete;
+    auto as_const_ref() const&& = delete;
 
     [[nodiscard]]
     auto as_deref(this auto&& self) noexcept
