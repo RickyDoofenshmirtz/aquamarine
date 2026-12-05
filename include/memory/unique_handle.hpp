@@ -402,28 +402,28 @@ public:
         return std::move(m_data);
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() & noexcept -> T&
     {
         assert(has_value());
         return m_data.value();
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() const& noexcept -> T const&
     {
         assert(has_value());
         return m_data.value();
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() && noexcept -> T&&
     {
         assert(has_value());
         return std::move(m_data.value());
     }
 
-    [[nodiscard]]
+    [[nodiscard, deprecated("use unwrap")]]
     auto deref() const&& noexcept -> T const&&
     {
         assert(has_value());
