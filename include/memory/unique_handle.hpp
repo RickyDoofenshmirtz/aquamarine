@@ -79,6 +79,11 @@ public:
         }
     }
 
+    /**
+     * @brief performs in place construction
+     * @throws std::bad_alloc if the memory allocation fails
+     *
+     */
     template <typename... Args>
         requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
@@ -182,6 +187,17 @@ public:
     [[nodiscard]] auto value() && noexcept -> T&& { return std::move(**this); }
     [[nodiscard]] auto value() const&& noexcept -> T const&& { return std::move(**this); }
 
+    /**
+     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`
+     * @warning unchecked
+     * @return decltype(auto)
+     * @note Because of decltype(auto) type deduction, if `T::unwrap()` returns an r-value the
+     * return type of this function also becomes an r-value which weakens the invariant. To prevent
+     * this an explict static_cast to l-value can be performed which will prevent compilation if
+     * T::unwrap() returns r-value.
+     * @todo A version with a stronger invariant that returns
+     * `static_cast<decltype(m_data_ptr->unwrap())&>(m_data_ptr->unwrap())`
+     */
     [[nodiscard]]
     auto unwrap() & noexcept -> decltype(auto)
     {
@@ -193,6 +209,14 @@ public:
         }
     }
 
+    /**
+     * @brief const version of unwrap(), performs chained unwraping if T also has unwrap otherwise
+     * returns `T const&`
+     * @warning unchecked
+     * @note Since pointer semantics has shallow constness, explicit conversion to const is needed
+     * @return decltype(auto)
+     * @todo An explicit const version of this function unwrap_const()
+     */
     [[nodiscard]]
     auto unwrap() const& noexcept -> decltype(auto)
     {
@@ -234,7 +258,7 @@ public:
 
     auto operator=(unique_handle&& src) noexcept -> unique_handle&
     {
-        if (this == std::addressof(src)) { return *this; }
+        if (this == std::addressof(src)) [[unlikely]] { return *this; }
         if (m_data_ptr != nullptr) //
         {
             std::destroy_at(m_data_ptr);
@@ -469,7 +493,7 @@ public:
     [[nodiscard]]
     auto as_deref(this auto&& self) noexcept
     {
-        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        if (self.is_empty()) { return optional<decltype(self.unwrap())>{}; }
         return opt::as_ref(self.unwrap());
     }
 

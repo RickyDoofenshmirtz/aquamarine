@@ -40,13 +40,6 @@ namespace opt {
     {
         return optional<T const&>{ elm }; //
     }
-
-    template <typename T>
-    [[nodiscard]]
-    auto empty_ref([[maybe_unused]] T& elm) noexcept -> optional<T&>
-    {
-        return optional<T&>{}; //
-    }
 }
 
 template <typename T>
@@ -221,6 +214,17 @@ public:
         return std::move(*m_data);
     }
 
+    /**
+     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`
+     * @warning unchecked
+     * @return decltype(auto)
+     * @note Because of decltype(auto) type deduction, if `T::unwrap()` returns an r-value the
+     * return type of this function also becomes an r-value which weakens the invariant. To prevent
+     * this an explict static_cast to l-value can be performed which will prevent compilation if
+     * T::unwrap() returns r-value.
+     * @todo A version with a stronger invariant that returns
+     * `static_cast<decltype(m_data_ptr->unwrap())&>(m_data_ptr->unwrap())`
+     */
     [[nodiscard]]
     auto unwrap() & noexcept -> decltype(auto)
     {
@@ -232,6 +236,12 @@ public:
         }
     }
 
+    /**
+     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T const&`
+     * @warning unchecked
+     * @return decltype(auto)
+     * @todo An explicit const version of this function unwrap_const()
+     */
     [[nodiscard]]
     auto unwrap() const& noexcept -> decltype(auto)
     {
@@ -268,10 +278,22 @@ public:
     auto as_const_ref() &&      = delete;
     auto as_const_ref() const&& = delete;
 
+    /**
+     * @brief If not empty, performs chained unwraping if T also has unwrap and wraps it around
+     * optional, otherwise returns optional<T&> (`optional<T const&>` if const).
+     *
+     * @return `optional<decltype(self.unwrap())>` or `optional<T&>` (`optional<T const&>` if const)
+     * @note
+     * Unlike unwrap(), this function fails if T::unwrap returns an r-value.
+     * The return type can be changed to `optional<decltype(self.unwrap())>` eleminating the call to
+     * `opt::as_ref` and replacing it with `optional{ self.unwrap() }`. However this will make the
+     * as_deref function to not return optional over reference if unwrap() results in rvalue, which
+     * weakens the invariant.
+     */
     [[nodiscard]]
     auto as_deref(this auto&& self) noexcept
     {
-        if (self.is_empty()) { return opt::empty_ref(self.unwrap()); }
+        if (self.is_empty()) { return optional<decltype(self.unwrap())>{}; }
         return opt::as_ref(self.unwrap());
     }
 
@@ -394,7 +416,7 @@ public:
     [[nodiscard]]
     auto as_deref() const noexcept
     {
-        if (is_empty()) { return opt::empty_ref(unwrap()); }
+        if (is_empty()) { return optional<decltype(unwrap())>{}; }
         return opt::as_ref(unwrap());
     }
 
