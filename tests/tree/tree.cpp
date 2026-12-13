@@ -2,7 +2,6 @@
 #include "memory/unique_handle.hpp"
 #include "utils/optional.hpp"
 
-#include <memory>
 #include <print>
 #include <utility>
 
@@ -131,43 +130,29 @@ namespace {
     class coordinate
     {
     public:
-        template <typename... Args>
-        explicit coordinate(Args&&... args)
-            : m_data_ptr(new T(std::forward<Args>(args)...))
+        static auto create(int x, int y) noexcept -> coordinate
         {
-        }
-
-        template <typename... Args>
-        static auto create(Args&&... args) noexcept -> coordinate
-        {
-            return coordinate{ std::forward<Args>(args)... }; //
+            return coordinate{ x, y }; //
         }
 
         coordinate(const coordinate&) = delete;
 
-        coordinate(coordinate&& src) noexcept
-            : m_data_ptr(std::exchange(src.m_data_ptr, nullptr))
-        {
-            std::println("coordinate move con"); //
-        }
+        coordinate(coordinate&& src) noexcept = delete;
 
         auto operator=(const coordinate&) -> coordinate& = delete;
 
-        auto operator=(coordinate&& src) noexcept -> coordinate&
-        {
-            if (this != std::addressof(src)) { std::swap(m_data_ptr, src.m_data_ptr); }
-            return *this;
-        }
+        auto operator=(coordinate&& src) noexcept -> coordinate& = delete;
 
-        ~coordinate() { delete m_data_ptr; }
+        ~coordinate() = default;
 
     private:
-        struct T
+        coordinate(int x, int y) noexcept
+            : m_x(x), m_y(y)
         {
-            int m_x;
-            int m_y;
-        };
-        T* m_data_ptr;
+        }
+
+        int m_x;
+        int m_y;
     };
 
     void func() noexcept
@@ -180,17 +165,6 @@ namespace {
 int main()
 {
     func();
+    std::println("Exiting main");
     return 0;
 }
-
-/*
-bst::storage create
-
-optional<unique_handle<T>> create
-
-bst::node create
-
-coordinate create
-
-coordin…
-*/
