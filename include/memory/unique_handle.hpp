@@ -540,7 +540,7 @@ public:
         } else {
             std::destroy_at(data_ptr);
         }
-        std::construct_at(data_ptr, std::forward<Args>(args)...);
+        new(data_ptr) T(std::forward<Args>(args)...);
         return self.deref();
     }
 
@@ -555,7 +555,7 @@ public:
         } else {
             std::destroy_at(data_ptr);
         }
-        std::construct_at(data_ptr, T::create(std::forward<Args>(args)...));
+        new(data_ptr) T(T::create(std::forward<Args>(args)...));
         return self.deref();
     }
 
@@ -570,7 +570,7 @@ public:
             std::destroy_at(data_ptr);
         }
         try {
-            std::construct_at(data_ptr, std::forward<Args>(args)...);
+            new(data_ptr) T(std::forward<Args>(args)...);
         } catch (...) {
             ::operator delete(data_ptr);
             throw;

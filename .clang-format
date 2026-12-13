@@ -60,7 +60,7 @@ BraceWrapping:
   SplitEmptyRecord: true
 
 BreakAfterAttributes: Leave
-BreakTemplateDeclarations: Leave
+BreakTemplateDeclarations: Yes
 BreakBeforeTemplateCloser: false
 BreakBeforeConceptDeclarations: true
 
