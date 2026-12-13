@@ -209,18 +209,15 @@ private:
     auto unchecked_construct_at(std::size_t index, Args&&... args)
         noexcept(std::is_nothrow_constructible_v<T, Args...>) -> T*
     {
-        return std::construct_at(
-            std::addressof(m_data[index]), // NOLINT
-            std::forward<Args>(args)...);
+        return new(std::addressof(m_data[index])) T(std::forward<Args>(args)...); // NOLINT
     }
 
     template <typename... Args>
         requires(is_creatable<T, Args...> && !std::is_constructible_v<T, Args...>)
     auto unchecked_construct_at(std::size_t index, Args&&... args) noexcept -> T*
     {
-        return std::construct_at(
-            std::addressof(m_data[index]), // NOLINT
-            T::create(std::forward<Args>(args)...));
+        return new(std::addressof(m_data[index])) // NOLINT
+            T(T::create(std::forward<Args>(args)...));
     }
 
     auto unchecked_destroy_at(std::size_t index) noexcept -> T
