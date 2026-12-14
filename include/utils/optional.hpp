@@ -57,13 +57,13 @@ public:
     }
 
     explicit optional(T& elm) noexcept
-        requires(std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>)
+        requires(std::is_nothrow_destructible_v<T>)
         : m_data(std::move(elm))
     {
     }
 
     explicit optional(T&& elm) noexcept
-        requires(std::is_nothrow_move_constructible_v<T> && std::is_nothrow_destructible_v<T>)
+        requires(std::is_nothrow_destructible_v<T>)
         : m_data(std::move(elm))
     {
     }

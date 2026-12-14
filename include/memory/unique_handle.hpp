@@ -85,13 +85,18 @@ public:
      *
      */
     template <typename... Args>
-        requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(
+            is_constructible_or_throw_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create_or_throw(Args&&... args) -> unique_handle
     {
         void* ptr = ::operator new(sizeof(T));
         try {
-            return unique_handle{ new(ptr) T(std::forward<Args>(args)...) };
+            if constexpr (std::is_constructible_v<T, Args...>) {
+                return unique_handle{ new(ptr) T(std::forward<Args>(args)...) };
+            } else {
+                return unique_handle{ new(ptr) T(T::create_or_throw(std::forward<Args>(args)...)) };
+            }
         } catch (...) {
             ::operator delete(ptr);
             throw;
@@ -327,13 +332,18 @@ public:
     }
 
     template <typename... Args>
-        requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(
+            is_constructible_or_throw_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     [[nodiscard]]
     static auto create_or_throw(Args&&... args) -> optional
     {
         void* ptr = ::operator new(sizeof(T));
         try {
-            return optional{ new(ptr) T(std::forward<Args>(args)...) };
+            if constexpr (std::is_constructible_v<T, Args...>) {
+                return optional{ new(ptr) T(std::forward<Args>(args)...) };
+            } else {
+                return optional{ new(ptr) T(T::create_or_throw(std::forward<Args>(args)...)) };
+            }
         } catch (...) {
             ::operator delete(ptr);
             throw;
@@ -530,37 +540,27 @@ public:
     }
 
     template <typename... Args>
-        requires(std::is_nothrow_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(
+            is_nothrow_constructible_or_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace(this auto& self, Args&&... args) noexcept -> T&
     {
         auto& data_ptr = self.m_data.m_data_ptr;
-        if (self.is_empty()) {
+        if (data_ptr == nullptr) {
             data_ptr = static_cast<T*>(::operator new(sizeof(T), std::nothrow));
             if (data_ptr == nullptr) [[unlikely]] { std::terminate(); }
         } else {
             std::destroy_at(data_ptr);
         }
-        new(data_ptr) T(std::forward<Args>(args)...);
-        return self.deref();
-    }
-
-    template <typename... Args>
-        requires(is_only_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
-    auto emplace(this auto& self, Args&&... args) noexcept -> T&
-    {
-        auto& data_ptr = self.m_data.m_data_ptr;
-        if (self.is_empty()) {
-            data_ptr = static_cast<T*>(::operator new(sizeof(T), std::nothrow));
-            if (data_ptr == nullptr) [[unlikely]] { std::terminate(); }
+        if constexpr (std::is_nothrow_constructible_v<T, Args...>) {
+            return *new(data_ptr) T(std::forward<Args>(args)...);
         } else {
-            std::destroy_at(data_ptr);
+            return *new(data_ptr) T(T::create(std::forward<Args>(args)...));
         }
-        new(data_ptr) T(T::create(std::forward<Args>(args)...));
-        return self.deref();
     }
 
     template <typename... Args>
-        requires(std::is_constructible_v<T, Args...> && std::is_nothrow_destructible_v<T>)
+        requires(
+            is_constructible_or_throw_creatable<T, Args...> && std::is_nothrow_destructible_v<T>)
     auto emplace_or_throw(this auto& self, Args&&... args) -> T&
     {
         auto& data_ptr = self.m_data.m_data_ptr;
@@ -570,12 +570,15 @@ public:
             std::destroy_at(data_ptr);
         }
         try {
-            new(data_ptr) T(std::forward<Args>(args)...);
+            if constexpr (std::is_constructible_v<T, Args...>) {
+                return *new(data_ptr) T(std::forward<Args>(args)...);
+            } else {
+                return *new(data_ptr) T(T::create_or_throw(std::forward<Args>(args)...));
+            }
         } catch (...) {
             ::operator delete(data_ptr);
             throw;
         }
-        return self.deref();
     }
 
 private:
