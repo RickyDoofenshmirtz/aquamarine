@@ -8,6 +8,14 @@
 #include <utility>
 
 namespace bst {
+    /*
+     *      Assumptions
+     *      1. T is nothrow destructible and nothrow move constructible
+     *      2. T is a compairable type
+     *      3. inplace construction might not be useful as insertion requires compairing the
+     *         constructed objects
+     */
+
     template <typename T>
     class node;
 
@@ -20,6 +28,7 @@ class bst::node
 {
 public:
     template <typename... Args>
+    [[nodiscard]]
     static auto create(Args&&... args) noexcept -> node
     {
         return node{ std::forward<Args>(args)... }; //
@@ -76,10 +85,11 @@ template <typename T>
 class bst::storage
 {
 public:
-    using node_type    = node<T>;
-    using node_ref     = optional<node_type&>;
-    using cnode_ref    = optional<node_type const&>;
-    using storage_type = optional<unique_handle<node<T>>>;
+    using ref_node  = optional<node<T>&>;
+    using cref_node = optional<node<T> const&>;
+    using root_type = optional<unique_handle<node<T>>>;
+
+    storage() noexcept = default;
 
     template <typename... Args>
     static auto create(Args&&... args) noexcept -> storage
@@ -87,14 +97,36 @@ public:
         return storage{ std::forward<Args>(args)... }; //
     }
 
-private:
-    storage() = default;
+    auto root_ref() noexcept -> ref_node { return m_root.as_deref(); }
+    auto root_ref() const noexcept -> cref_node { return m_root.as_deref(); }
 
+    auto insert(T data) noexcept -> optional<T&>
+    {
+        if (m_root.is_empty()) { return opt::as_ref(m_root.emplace(std::move(data)).data()); }
+        return {};
+    }
+
+    auto insert(ref_node root, T data) noexcept -> optional<T&>
+    {
+        if (data < root->data()) // go left
+        {
+            if (root->has_left()) { return insert(root->left_ref(), std::move(data)); }
+            return root->emplace_left(std::move(data));
+        }
+        if (data > root->data()) // go right
+        {
+            if (root->has_right()) { return insert(root->right_ref(), std::move(data)); }
+            return root->emplace_right(std::move(data));
+        }
+        return {};
+    }
+
+private:
     template <typename... Args>
     explicit storage(Args&&... args) noexcept
-        : m_root(storage_type::create(std::forward<Args>(args)...))
+        : m_root(root_type::create(std::forward<Args>(args)...))
     {
     }
 
-    storage_type m_root;
+    root_type m_root;
 };
