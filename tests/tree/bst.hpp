@@ -7,21 +7,23 @@
 #include <type_traits>
 #include <utility>
 
-namespace bst {
-    /*
-     *      Assumptions
-     *      1. T is nothrow destructible and nothrow move constructible
-     *      2. T is a compairable type
-     *      3. inplace construction might not be useful as insertion requires compairing the
-     *         constructed objects
-     */
-
+/*
+ *      Assumptions
+ *      1. T is nothrow destructible and nothrow move constructible
+ *      2. T is a compairable type
+ *      3. inplace construction might not be useful as insertion requires compairing the
+ *         constructed objects
+ */
+class bst
+{
+private:
     template <typename T>
     class node;
 
+public:
     template <typename T>
     class storage;
-}
+};
 
 template <typename T>
 class bst::node
@@ -34,8 +36,10 @@ public:
         return node{ std::forward<Args>(args)... }; //
     }
 
-    auto data() noexcept -> T& { return m_data; }
-    auto data() const noexcept -> T const& { return m_data; }
+    auto data() & noexcept -> T& { return m_data; }
+    auto data() const& noexcept -> T const& { return m_data; }
+
+    auto data() && noexcept -> T { return std::move(m_data); }
 
     auto has_left() const noexcept -> bool { return m_left.has_value(); }
     auto has_right() const noexcept -> bool { return m_right.has_value(); }
