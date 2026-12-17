@@ -257,6 +257,12 @@ namespace {
     auto func() noexcept -> bool
     {
         {
+            const auto elm = unique_handle<int>::create(5);
+            auto& x        = elm.unwrap();
+            static_assert(std::is_same_v<decltype(elm.unwrap()), int const&>);
+            static_assert(std::is_same_v<decltype(x), int const&>);
+        }
+        {
             const auto elm =
                 A_ptr<A_val<unique_handle<entity>>>{ unique_handle<entity>::create(5) };
             auto& x = elm->x;

@@ -148,21 +148,25 @@ public:
     }
 
     [[nodiscard]]
-    auto operator*() && noexcept -> T&&
+    auto operator*() && noexcept -> T
     {
         assert(!null_after_move());
         return std::move(*m_data_ptr);
     }
 
     [[nodiscard]]
-    auto operator*() const&& noexcept -> T const&&
+    auto operator*() const&& noexcept -> T
     {
         assert(!null_after_move());
         return std::move(*m_data_ptr);
     }
 
+    /**
+     * @brief calls T::operator->() if T has one otherwise return T*
+     *
+     */
     [[nodiscard]]
-    auto operator->() & noexcept
+    auto operator->() noexcept
     {
         assert(!null_after_move());
         if constexpr (requires { m_data_ptr->operator->(); }) {
@@ -172,8 +176,12 @@ public:
         }
     }
 
+    /**
+     * @brief const version of operator->()
+     * @note  Since pointer semantics has shallow constness, explicit conversion to const is needed.
+     */
     [[nodiscard]]
-    auto operator->() const& noexcept
+    auto operator->() const noexcept
     {
         assert(!null_after_move());
         if constexpr (requires { std::as_const(*m_data_ptr).operator->(); }) {
@@ -183,58 +191,60 @@ public:
         }
     }
 
-    auto operator->() && noexcept      = delete;
-    auto operator->() const&& noexcept = delete;
-
     [[nodiscard]] auto value() & noexcept -> T& { return **this; }
     [[nodiscard]] auto value() const& noexcept -> T const& { return **this; }
-
-    [[nodiscard]] auto value() && noexcept -> T&& { return std::move(**this); }
-    [[nodiscard]] auto value() const&& noexcept -> T const&& { return std::move(**this); }
+    [[nodiscard]] auto value() && noexcept -> T { return std::move(**this); }
+    [[nodiscard]] auto value() const&& noexcept -> T { return **this; }
 
     /**
-     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`
+     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`.
      * @warning unchecked
-     * @return decltype(auto)
-     * @note Because of decltype(auto) type deduction, if `T::unwrap()` returns an r-value the
+     * @return `decltype(auto)`
+     * @note Since pointer semantics has shallow constness, explicit conversion to const is needed
+     * when `self` is const, std::forward_like is used to preserve the constness and value catogory.
+     * @note Because of `decltype(auto)` type deduction, if `T::unwrap()` returns an r-value the
      * return type of this function also becomes an r-value which weakens the invariant. To prevent
      * this an explict static_cast to l-value can be performed which will prevent compilation if
      * T::unwrap() returns r-value.
      * @todo A version with a stronger invariant that returns
-     * `static_cast<decltype(m_data_ptr->unwrap())&>(m_data_ptr->unwrap())`
+     * `static_cast<decltype(m_data_ptr->unwrap())&>(m_data_ptr->unwrap())` or a forwarding
+     * reference `auto&&`.
      */
     [[nodiscard]]
-    auto unwrap() & noexcept -> decltype(auto)
+    auto unwrap(this auto&& self) noexcept -> decltype(auto)
     {
-        assert(!null_after_move());
-        if constexpr (requires { m_data_ptr->unwrap(); }) {
-            return m_data_ptr->unwrap();
+        using Self = decltype(self);
+        assert(!self.null_after_move());
+        if constexpr (requires { std::forward_like<Self>(*self.m_data_ptr).unwrap(); }) {
+            return std::forward_like<Self>(*self.m_data_ptr).unwrap();
         } else {
-            return *m_data_ptr;
+            return std::forward_like<Self>(*self.m_data_ptr);
         }
     }
 
     /**
-     * @brief const version of unwrap(), performs chained unwraping if T also has unwrap otherwise
-     * returns `T const&`
-     * @warning unchecked
-     * @note Since pointer semantics has shallow constness, explicit conversion to const is needed
-     * @return decltype(auto)
-     * @todo An explicit const version of this function unwrap_const()
+     * @brief Overloads for r-values returns (moves) `T` by value instead of a reference to a
+     * temporary. This is specificially to prevent a dangling if result is stored in `T const&`.
+     * reference
+     * @returns `T`
      */
     [[nodiscard]]
-    auto unwrap() const& noexcept -> decltype(auto)
+    auto unwrap(this auto&& self) noexcept -> T
+        requires(
+            std::is_rvalue_reference_v<decltype(self)> && //
+            !requires { std::forward_like<decltype(self)>(*self.m_data_ptr).unwrap(); })
     {
-        assert(!null_after_move());
-        if constexpr (requires { std::as_const(*m_data_ptr).unwrap(); }) {
-            return std::as_const(*m_data_ptr).unwrap();
-        } else {
-            return static_cast<T const&>(*m_data_ptr);
-        }
+        assert(!self.null_after_move());
+        return std::move(*self.m_data_ptr);
     }
 
-    auto unwrap() &&      = delete;
-    auto unwrap() const&& = delete;
+    [[nodiscard]]
+    auto unwrap(this auto const&& self) noexcept -> T
+        requires(!requires { std::forward_like<decltype(self)>(*self.m_data_ptr).unwrap(); })
+    {
+        assert(!self.null_after_move());
+        return *self.m_data_ptr;
+    }
 
     auto eject() noexcept -> T
     {
