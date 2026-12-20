@@ -154,12 +154,7 @@ public:
         return std::move(*m_data_ptr);
     }
 
-    [[nodiscard]]
-    auto operator*() const&& noexcept -> T
-    {
-        assert(!null_after_move());
-        return std::move(*m_data_ptr);
-    }
+    auto operator*() const&& = delete("to avoid call to a potentially throwing copy constructor");
 
     /**
      * @brief calls T::operator->() if T has one otherwise return T*
@@ -194,10 +189,12 @@ public:
     [[nodiscard]] auto value() & noexcept -> T& { return **this; }
     [[nodiscard]] auto value() const& noexcept -> T const& { return **this; }
     [[nodiscard]] auto value() && noexcept -> T { return std::move(**this); }
-    [[nodiscard]] auto value() const&& noexcept -> T { return **this; }
+
+    auto value() const&& = delete("to avoid call to a potentially throwing copy constructor");
 
     /**
-     * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`.
+     * @brief Performs chained unwraping if T also has unwrap function otherwise returns reference
+     * to T.
      * @warning unchecked
      * @return `decltype(auto)`
      * @note Since pointer semantics has shallow constness, explicit conversion to const is needed
@@ -222,29 +219,7 @@ public:
         }
     }
 
-    /**
-     * @brief Overloads for r-values returns (moves) `T` by value instead of a reference to a
-     * temporary. This is specificially to prevent a dangling if result is stored in `T const&`.
-     * reference
-     * @returns `T`
-     */
-    [[nodiscard]]
-    auto unwrap(this auto&& self) noexcept -> T
-        requires(
-            std::is_rvalue_reference_v<decltype(self)> && //
-            !requires { std::forward_like<decltype(self)>(*self.m_data_ptr).unwrap(); })
-    {
-        assert(!self.null_after_move());
-        return std::move(*self.m_data_ptr);
-    }
-
-    [[nodiscard]]
-    auto unwrap(this auto const&& self) noexcept -> T
-        requires(!requires { std::forward_like<decltype(self)>(*self.m_data_ptr).unwrap(); })
-    {
-        assert(!self.null_after_move());
-        return *self.m_data_ptr;
-    }
+    auto unwrap() const&& = delete("to avoid call to a potentially throwing copy constructor");
 
     auto eject() noexcept -> T
     {
@@ -405,18 +380,10 @@ public:
         return std::move(m_data);
     }
 
-    [[nodiscard]]
-    auto operator*() const&& noexcept -> unique_handle<T> const&&
-    {
-        assert(has_value());
-        return std::move(m_data);
-    }
+    auto operator*() const&& = delete("call to copy constructor is not possible");
 
-    [[nodiscard]] auto operator->() & noexcept { return m_data.operator->(); }
-    [[nodiscard]] auto operator->() const& noexcept { return m_data.operator->(); }
-
-    auto operator->() && noexcept      = delete;
-    auto operator->() const&& noexcept = delete;
+    [[nodiscard]] auto operator->() noexcept { return m_data.operator->(); }
+    [[nodiscard]] auto operator->() const noexcept { return m_data.operator->(); }
 
     [[nodiscard]]
     auto value() & noexcept -> unique_handle<T>&
@@ -433,18 +400,13 @@ public:
     }
 
     [[nodiscard]]
-    auto value() && noexcept -> unique_handle<T>&&
+    auto value() && noexcept -> unique_handle<T>
     {
         assert(has_value());
         return std::move(m_data);
     }
 
-    [[nodiscard]]
-    auto value() const&& noexcept -> unique_handle<T> const&&
-    {
-        assert(has_value());
-        return std::move(m_data);
-    }
+    auto value() const&& = delete("call to copy constructor is not possible");
 
     [[nodiscard, deprecated("use unwrap")]]
     auto deref() & noexcept -> T&
@@ -474,11 +436,11 @@ public:
         return std::move(m_data.value());
     }
 
-    [[nodiscard]] auto unwrap() & noexcept -> decltype(auto) { return m_data.unwrap(); }
-    [[nodiscard]] auto unwrap() const& noexcept -> decltype(auto) { return m_data.unwrap(); }
+    [[nodiscard]]
+    auto unwrap(this auto&& self) noexcept -> decltype(auto)
+    { return self.m_data.unwrap(); }
 
-    auto unwrap() &&      = delete;
-    auto unwrap() const&& = delete;
+    auto unwrap() const&& = delete("call to copy constructor is not possible");
 
     void reset() noexcept
     {

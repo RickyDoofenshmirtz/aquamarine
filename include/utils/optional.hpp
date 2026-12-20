@@ -148,21 +148,16 @@ public:
     }
 
     [[nodiscard]]
-    auto operator*() && noexcept -> T&&
+    auto operator*() && noexcept -> T
     {
         assert(has_value());
         return std::move(*m_data);
     }
 
-    [[nodiscard]]
-    auto operator*() const&& noexcept -> T const&&
-    {
-        assert(has_value());
-        return std::move(*m_data);
-    }
+    auto operator*() const&& = delete("to avoid call to a potentially throwing copy constructor");
 
     [[nodiscard]]
-    auto operator->() & noexcept
+    auto operator->() noexcept
     {
         assert(has_value());
         if constexpr (requires { m_data->operator->(); }) {
@@ -173,7 +168,7 @@ public:
     }
 
     [[nodiscard]]
-    auto operator->() const& noexcept
+    auto operator->() const noexcept
     {
         assert(has_value());
         if constexpr (requires { m_data->operator->(); }) {
@@ -182,9 +177,6 @@ public:
             return std::addressof(*m_data);
         }
     }
-
-    auto operator->() && noexcept      = delete;
-    auto operator->() const&& noexcept = delete;
 
     [[nodiscard]]
     auto value() & noexcept -> T&
@@ -207,12 +199,7 @@ public:
         return std::move(*m_data);
     }
 
-    [[nodiscard]]
-    auto value() const&& noexcept -> T const&&
-    {
-        assert(has_value());
-        return std::move(*m_data);
-    }
+    auto value() const&& = delete("to avoid call to a potentially throwing copy constructor");
 
     /**
      * @brief Performs chained unwraping if T also has unwrap otherwise returns `T&`
