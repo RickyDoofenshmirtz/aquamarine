@@ -62,6 +62,12 @@ concept dereferenceable = requires(T& elm) {
 };
 
 template <typename T>
+constexpr bool is_dereferenceable = dereferenceable<T>;
+
+template <typename T>
 concept const_dereferenceable = requires(T const& elm) {
     { elm.deref() } noexcept -> const_lvalue_ref;
 };
+
+template <typename T>
+constexpr bool is_const_dereferenceable = const_dereferenceable<T>;
