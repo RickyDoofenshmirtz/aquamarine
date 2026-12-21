@@ -114,6 +114,8 @@ namespace {
             delete ptr;
         }
         {
+            auto _ = non_null<A<B<C<D<coordinate>>>>>::unchecked_create(
+                new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6));
             auto elm = non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) };
             EXPECT(elm->x == 5);
             EXPECT(elm->y == 6);
@@ -128,28 +130,51 @@ namespace {
     auto test_constness() noexcept -> bool
     {
         {
-            auto ptr                 = new(std::nothrow) coordinate(5, 6);
-            auto elm                 = A{ B{ C{ D{ non_null<coordinate>{ ptr } } } } };
-            const auto const_elm     = A{ B{ C{ D{ non_null<coordinate>{ ptr } } } } };
-            auto opt_elm             = A{ B{ C{ D{ optional{ non_null<coordinate>{ ptr } } } } } };
-            const auto const_opt_elm = A{ B{ C{ D{ optional{ non_null<coordinate>{ ptr } } } } } };
+            auto ptr             = new(std::nothrow) coordinate(5, 6);
+            auto elm             = A{ B{ C{ D{ non_null<coordinate>{ ptr } } } } };
+            const auto const_elm = A{ B{ C{ D{ non_null<coordinate>{ ptr } } } } };
             static_assert(std::is_same_v<decltype(elm.deref()), coordinate&>);
             static_assert(std::is_same_v<decltype(const_elm.deref()), const coordinate&>);
-            static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate&>);
-            static_assert(std::is_same_v<decltype(const_opt_elm.deref()), const coordinate&>);
             delete ptr;
         }
         {
             auto elm             = non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) };
             const auto const_elm = non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) };
+            static_assert(std::is_same_v<decltype(elm.deref()), coordinate&>);
+            static_assert(std::is_same_v<decltype(const_elm.deref()), const coordinate&>);
+            delete elm.ptr();
+        }
+        return true;
+    }
+
+    auto test_optional_non_null() noexcept -> bool
+    {
+        static_assert(sizeof(optional<non_null<coordinate>>) == sizeof(coordinate*));
+        {
+            auto opt_elm = optional<non_null<coordinate>>{};
+            EXPECT(opt_elm.is_empty());
+        }
+        {
+            auto ptr     = new(std::nothrow) coordinate(5, 6);
+            auto opt_elm = optional{ ptr };
+            static_assert(std::is_same_v<decltype(opt_elm), optional<non_null<coordinate>>>);
+            delete ptr;
+        }
+        {
+            auto ptr                 = new(std::nothrow) coordinate(5, 6);
+            auto opt_elm             = A{ B{ C{ D{ optional{ non_null<coordinate>{ ptr } } } } } };
+            const auto const_opt_elm = A{ B{ C{ D{ optional{ non_null<coordinate>{ ptr } } } } } };
+            static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate&>);
+            static_assert(std::is_same_v<decltype(const_opt_elm.deref()), const coordinate&>);
+            delete ptr;
+        }
+        {
             auto opt_elm = optional{ non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) } };
             const auto const_opt_elm =
                 optional{ non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) } };
-            static_assert(std::is_same_v<decltype(elm.deref()), coordinate&>);
-            static_assert(std::is_same_v<decltype(const_elm.deref()), const coordinate&>);
             static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate&>);
             static_assert(std::is_same_v<decltype(const_opt_elm.deref()), const coordinate&>);
-            delete elm.ptr();
+            delete opt_elm.ptr();
         }
         return true;
     }
@@ -160,6 +185,7 @@ namespace {
         EXPECT(test_2());
         EXPECT(test_deref());
         EXPECT(test_constness());
+        EXPECT(test_optional_non_null());
         return true;
     }
 } // namespace

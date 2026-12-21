@@ -22,6 +22,14 @@ struct dangaling_non_null : std::exception
     }
 };
 
+namespace tag {
+    struct unhardened_t
+    {
+    };
+
+    constexpr unhardened_t unhardened{};
+}
+
 template <typename T>
 class non_null
 {
@@ -34,6 +42,11 @@ public:
         assert(ptr != nullptr); //
     }
 
+    explicit non_null(T* ptr, [[maybe_unused]] tag::unhardened_t _) noexcept
+        : m_ptr(ptr)
+    {
+    }
+
     static auto unchecked_create(T* ptr) noexcept -> non_null { return non_null{ ptr }; }
 
     static auto try_create(T* ptr) noexcept -> optional<non_null>
@@ -44,7 +57,7 @@ public:
     static auto create_or_throw(T* ptr) -> non_null
     {
         if (ptr == nullptr) { throw invalid_non_null{}; }
-        return non_null{ ptr };
+        return non_null{ ptr, tag::unhardened };
     }
 
     [[nodiscard]]
@@ -210,7 +223,12 @@ public:
     using const_iterator = T const*;
 
     optional() noexcept
-        : m_nn(nullptr)
+        : m_nn(nullptr, tag::unhardened)
+    {
+    }
+
+    explicit optional(T* ptr) noexcept
+        : m_nn(ptr, tag::unhardened)
     {
     }
 
@@ -244,12 +262,33 @@ public:
     [[nodiscard]] auto end() noexcept -> iterator { return begin() + has_value(); }
     [[nodiscard]] auto end() const noexcept -> const_iterator { return begin() + has_value(); }
 
-    [[nodiscard]] auto operator*() noexcept -> non_null<T>& { return m_nn; }
-    [[nodiscard]] auto operator*() const noexcept -> non_null<T> const& { return m_nn; }
+    [[nodiscard]] auto operator*() noexcept -> non_null<T>&
+    {
+        assert(has_value());
+        return m_nn;
+    }
+
+    [[nodiscard]] auto operator*() const noexcept -> non_null<T> const&
+    {
+        assert(has_value());
+        return m_nn;
+    }
 
     [[nodiscard]] auto operator->(this auto&& self) { return self.m_nn.operator->(); }
 
-    [[nodiscard]] auto value(this auto&& self) -> decltype(auto) { return self.m_nn.value(); }
+    [[nodiscard]]
+    auto value() -> non_null<T>&
+    {
+        m_nn.throw_if_unsafe();
+        return m_nn;
+    }
+
+    [[nodiscard]]
+    auto value() const -> non_null<T> const&
+    {
+        m_nn.throw_if_unsafe();
+        return m_nn;
+    }
 
     [[nodiscard]] auto unwrap(this auto&& self) -> decltype(auto) { return self.m_nn.unwrap(); }
 
@@ -286,5 +325,8 @@ public:
 private:
     non_null<T> m_nn;
 };
+
+template <typename T>
+optional(T*) -> optional<non_null<T>>;
 
 #endif
