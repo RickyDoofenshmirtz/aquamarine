@@ -12,35 +12,36 @@
 template <typename T>
 class optional;
 
-namespace opt {
+struct opt
+{
     template <typename T, typename... Args>
     [[nodiscard]]
-    auto create(Args&&... args) noexcept -> optional<T>
+    static auto create(Args&&... args) noexcept -> optional<T>
     {
         return optional<T>::create(std::forward<Args>(args)...); //
     }
 
     template <typename T>
     [[nodiscard]]
-    auto take(T& data) noexcept -> optional<T>
+    static auto take(T& data) noexcept -> optional<T>
     {
         return optional<T>{ std::move(data) }; //
     }
 
     template <typename T>
     [[nodiscard]]
-    auto as_ref(T& elm) noexcept -> optional<T&>
+    static auto as_ref(T& elm) noexcept -> optional<T&>
     {
         return optional<T&>{ elm }; //
     }
 
     template <typename T>
     [[nodiscard]]
-    auto as_const_ref(T& elm) noexcept -> optional<T const&>
+    static auto as_const_ref(T& elm) noexcept -> optional<T const&>
     {
         return optional<T const&>{ elm }; //
     }
-}
+};
 
 template <typename T>
 class optional
@@ -49,6 +50,8 @@ public:
     using value_type     = std::optional<T>::value_type;
     using iterator       = std::optional<T>::iterator;
     using const_iterator = std::optional<T>::const_iterator;
+
+    static_assert(!std::is_pointer_v<T>);
 
     optional() noexcept
         requires(std::is_nothrow_destructible_v<T>)
@@ -326,6 +329,8 @@ class optional<T&>
 public:
     using value_type = T;
     using iterator   = T*;
+
+    static_assert(!std::is_pointer_v<T>);
 
     optional() noexcept
         : m_data_ptr(nullptr)
