@@ -12,7 +12,6 @@
     } while (false)
 
 namespace {
-
     struct counter
     {
         static void reset() noexcept { m_cnt = 0; }
