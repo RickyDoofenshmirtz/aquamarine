@@ -129,9 +129,7 @@ public:
     [[nodiscard]] auto ptr() noexcept -> T* { return m_data_ptr; }
     [[nodiscard]] auto ptr() const noexcept -> T const* { return m_data_ptr; }
 
-    [[nodiscard]]
-    auto null_after_move() const noexcept -> bool
-    { return m_data_ptr == nullptr; }
+    [[nodiscard]] auto null_after_move() const noexcept -> bool { return m_data_ptr == nullptr; }
 
     [[nodiscard]]
     auto operator*() & noexcept -> T&
