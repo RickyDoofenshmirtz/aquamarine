@@ -114,8 +114,8 @@ namespace {
             delete ptr;
         }
         {
-            auto _ = non_null<A<B<C<D<coordinate>>>>>::unchecked_create(
-                new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6));
+            auto _   = non_null<A<B<C<D<coordinate>>>>>::create(new(std::nothrow)
+                                                                    A<B<C<D<coordinate>>>>(5, 6));
             auto elm = non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) };
             EXPECT(elm->x == 5);
             EXPECT(elm->y == 6);
@@ -174,7 +174,60 @@ namespace {
                 optional{ non_null{ new(std::nothrow) A<B<C<D<coordinate>>>>(5, 6) } };
             static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate&>);
             static_assert(std::is_same_v<decltype(const_opt_elm.deref()), const coordinate&>);
+            static_assert(std::is_same_v<decltype(opt_elm.as_deref()), optional<coordinate&>>);
+            static_assert(
+                std::is_same_v<decltype(const_opt_elm.as_deref()), optional<coordinate const&>>);
             delete opt_elm.ptr();
+        }
+        return true;
+    }
+
+    auto test_with_const_pointer() noexcept -> bool
+    {
+        {
+            int* const ptr = new(std::nothrow) int(5);
+            auto elm       = non_null{ ptr };
+            auto& x        = *elm;
+            static_assert(std::is_same_v<decltype(x), int&>);
+            delete ptr;
+        }
+        {
+            int const* ptr = new(std::nothrow) int(5);
+            auto elm       = non_null{ ptr };
+            auto& x        = *elm;
+            static_assert(std::is_same_v<decltype(x), int const&>);
+            delete ptr;
+        }
+        {
+            coordinate const* ptr = new(std::nothrow) coordinate(5, 6);
+            auto opt_elm          = optional{ ptr };
+            static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate const&>);
+            static_assert(
+                std::is_same_v<decltype(opt_elm.as_ref()), optional<non_null<coordinate const>&>>);
+            static_assert(
+                std::is_same_v<decltype(opt_elm.as_deref()), optional<coordinate const&>>);
+            delete ptr;
+        }
+        {
+            coordinate* ptr    = new(std::nothrow) coordinate(5, 6);
+            const auto opt_elm = optional{ ptr };
+            static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate const&>);
+            static_assert(
+                std::is_same_v<decltype(opt_elm.as_ref()), optional<non_null<coordinate> const&>>);
+            static_assert(
+                std::is_same_v<decltype(opt_elm.as_deref()), optional<coordinate const&>>);
+            delete ptr;
+        }
+        {
+            coordinate const* ptr = new(std::nothrow) coordinate(5, 6);
+            const auto opt_elm    = optional{ ptr };
+            static_assert(std::is_same_v<decltype(opt_elm.deref()), coordinate const&>);
+            static_assert(std::is_same_v<
+                          decltype(opt_elm.as_ref()),
+                          optional<non_null<coordinate const> const&>>);
+            static_assert(
+                std::is_same_v<decltype(opt_elm.as_deref()), optional<coordinate const&>>);
+            delete ptr;
         }
         return true;
     }
@@ -186,6 +239,7 @@ namespace {
         EXPECT(test_deref());
         EXPECT(test_constness());
         EXPECT(test_optional_non_null());
+        EXPECT(test_with_const_pointer());
         return true;
     }
 } // namespace

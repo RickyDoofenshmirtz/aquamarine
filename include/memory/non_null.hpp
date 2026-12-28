@@ -22,14 +22,6 @@ struct dangaling_non_null : std::exception
     }
 };
 
-namespace tag {
-    struct unhardened_t
-    {
-    };
-
-    constexpr unhardened_t unhardened{};
-}
-
 template <typename T>
 class non_null
 {
@@ -39,15 +31,13 @@ public:
     explicit non_null(T* ptr) noexcept
         : m_ptr(ptr)
     {
-        assert(ptr != nullptr); //
     }
 
-    explicit non_null(T* ptr, [[maybe_unused]] tag::unhardened_t _) noexcept
-        : m_ptr(ptr)
+    static auto create(T* ptr) noexcept -> non_null
     {
+        assert(ptr != nullptr);
+        return non_null{ ptr };
     }
-
-    static auto unchecked_create(T* ptr) noexcept -> non_null { return non_null{ ptr }; }
 
     static auto try_create(T* ptr) noexcept -> optional<non_null>
     {
@@ -57,7 +47,7 @@ public:
     static auto create_or_throw(T* ptr) -> non_null
     {
         if (ptr == nullptr) { throw invalid_non_null{}; }
-        return non_null{ ptr, tag::unhardened };
+        return non_null{ ptr };
     }
 
     [[nodiscard]]
@@ -68,6 +58,12 @@ public:
 
     [[nodiscard]] auto ptr() noexcept -> T* { return m_ptr; }
     [[nodiscard]] auto ptr() const noexcept -> T const* { return m_ptr; }
+
+    void throw_if_unsafe() const
+    {
+        if (m_ptr == nullptr) { throw invalid_non_null{}; }
+        if (m_ptr == non_null::dangling().ptr()) { throw dangaling_non_null{}; }
+    }
 
     [[nodiscard]]
     auto operator*() noexcept -> T&
@@ -196,12 +192,6 @@ public:
     }
 
 private:
-    void throw_if_unsafe() const
-    {
-        if (m_ptr == nullptr) { throw invalid_non_null{}; }
-        if (m_ptr == non_null::dangling().ptr()) { throw dangaling_non_null{}; }
-    }
-
     [[nodiscard]]
     auto is_safe_to_deref() const noexcept -> bool
     {
@@ -215,6 +205,9 @@ template <typename T>
 non_null(T*) -> non_null<T>;
 
 template <typename T>
+non_null(T const*) -> non_null<const T>;
+
+template <typename T>
 class optional<non_null<T>>
 {
 public:
@@ -223,12 +216,12 @@ public:
     using const_iterator = T const*;
 
     optional() noexcept
-        : m_nn(nullptr, tag::unhardened)
+        : m_nn(nullptr)
     {
     }
 
     explicit optional(T* ptr) noexcept
-        : m_nn(ptr, tag::unhardened)
+        : m_nn(ptr)
     {
     }
 
@@ -237,12 +230,7 @@ public:
     {
     }
 
-    [[nodiscard]]
-    static auto create(T* ptr) noexcept -> optional
-    {
-        if (ptr == nullptr) { return {}; }
-        return optional{ non_null<T>::unchecked_create(ptr) };
-    }
+    [[nodiscard]] static auto create(T* ptr) noexcept -> optional { return optional{ ptr }; }
 
     [[nodiscard]] explicit operator bool() const noexcept { return m_nn.m_ptr != nullptr; }
 
@@ -298,28 +286,25 @@ public:
         return self.m_nn.deref(); //
     }
 
+    [[nodiscard]]
     auto as_ref() noexcept -> optional<non_null<T>&>
     {
         if (is_empty()) { return {}; }
         return opt::as_ref(m_nn);
     }
 
+    [[nodiscard]]
     auto as_ref() const noexcept -> optional<non_null<T> const&>
     {
         if (is_empty()) { return {}; }
         return opt::as_ref(m_nn);
     }
 
-    auto as_deref() noexcept -> optional<T&>
+    [[nodiscard]]
+    auto as_deref(this auto&& self) noexcept
     {
-        if (is_empty()) { return {}; }
-        return opt::as_ref(m_nn.deref());
-    }
-
-    auto as_deref() const noexcept -> optional<T const&>
-    {
-        if (is_empty()) { return {}; }
-        return opt::as_ref(m_nn.deref());
+        if (self.is_empty()) { return optional<decltype(self.m_nn.deref())>{}; }
+        return opt::as_ref(self.m_nn.deref());
     }
 
 private:
@@ -328,5 +313,8 @@ private:
 
 template <typename T>
 optional(T*) -> optional<non_null<T>>;
+
+template <typename T>
+optional(T const*) -> optional<non_null<const T>>;
 
 #endif
