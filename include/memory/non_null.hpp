@@ -51,10 +51,12 @@ public:
     }
 
     [[nodiscard]]
-    static auto dangling() noexcept -> non_null
+    static auto dangling_ptr() noexcept -> T*
     {
-        return non_null{ std::bit_cast<T*>(alignof(T)) }; //
+        return std::bit_cast<T*>(alignof(T)); //
     }
+
+    [[nodiscard]] static auto dangling() noexcept -> non_null { return non_null{ dangling_ptr() }; }
 
     [[nodiscard]] auto ptr() noexcept -> T* { return m_ptr; }
     [[nodiscard]] auto ptr() const noexcept -> T const* { return m_ptr; }
@@ -64,6 +66,10 @@ public:
         if (m_ptr == nullptr) { throw invalid_non_null{}; }
         if (m_ptr == non_null::dangling().ptr()) { throw dangaling_non_null{}; }
     }
+
+    [[nodiscard]] auto move_out() noexcept { return non_null{ std::exchange(m_ptr, nullptr) }; }
+
+    [[nodiscard]] auto valueless_after_move() const noexcept -> bool { return m_ptr == nullptr; }
 
     [[nodiscard]]
     auto operator*() noexcept -> T&
@@ -195,7 +201,7 @@ private:
     [[nodiscard]]
     auto is_safe_to_deref() const noexcept -> bool
     {
-        return m_ptr != nullptr || m_ptr != non_null::dangling().ptr(); //
+        return m_ptr != nullptr && m_ptr != non_null::dangling().ptr(); //
     }
 
     T* m_ptr;
